@@ -105,6 +105,15 @@ textarea,#ask{width:100%;border:1.5px solid var(--rule);background:var(--bg);col
 .askrow{display:flex;gap:6px}
 .askrow input{flex:1;min-width:0}
 footer{color:var(--muted);font-size:12.5px;font-family:var(--f-mono)}
+.refs{display:grid;gap:10px;border-top:2px solid var(--ink);padding-top:14px}
+.refs h2{font:800 22px/1.15 var(--f-display);margin:0}
+.refs .sub{color:var(--muted);margin:0;font-size:14px;max-width:70ch}
+.refs ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.refs li{display:grid;gap:2px;padding:8px 0;border-bottom:1px solid var(--rule)}
+.refs li a{font-weight:600;text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}
+.refs .m{font:400 12.5px var(--f-mono);color:var(--muted)}
+.refs .st{font-size:13.5px;color:var(--muted)}
+.refs .st button{border:0;background:none;padding:0;font:inherit;color:inherit;text-decoration:underline dotted;cursor:pointer;min-height:24px}
 .radio{background:var(--ink);color:var(--bg);border-radius:10px;padding:16px clamp(16px,3vw,24px);display:grid;gap:12px}
 .radio h2{font:800 20px/1.1 var(--f-display);margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .radio h2 .onair{font:600 11px/1 var(--f-mono);letter-spacing:.08em;padding:4px 7px 3px;border-radius:4px;border:1px solid currentColor;opacity:.6}
@@ -167,6 +176,12 @@ footer{color:var(--muted);font-size:12.5px;font-family:var(--f-mono)}
       <div class="state">Kies een station op de kaart of in de lijst.</div>
     </section>
   </div>
+
+  <section class="refs" aria-labelledby="refsH">
+    <h2 id="refsH">Bronnen</h2>
+    <p class="sub">Alle stukken van AI Report waar de stations op steunen, van nieuw naar oud. Bij de podcast opent de link op het eerste genoemde tijdstip. Je moet ingelogd zijn bij AI Report om ze te openen.</p>
+    <ol id="refList"><li class="m">Bronnen laden…</li></ol>
+  </section>
 
   <footer id="foot">Bron: het archief van AI Report (podcast, nieuwsbrieven, artikelen en masterclasses). Links openen het stuk op hub.aireport.nl, bij de podcast op het juiste moment. Persoonlijk leerproject, geen uitgave van AI Report.</footer>
 </div>
@@ -498,7 +513,24 @@ function setupTutor(t){
   $("askBtn").onclick=ask; $("ask").onkeydown=e=>{if(e.key==="Enter")ask()};
 }
 
-function renderAll(){renderChips();renderMap();renderList();renderMeter();if(S.sel)renderPanel();$("rPlayOne").disabled=!S.sel}
+// Bronnenlijst onderaan: elk stuk één keer, met de stations die erop steunen.
+function renderRefs(){
+  const m=new Map();
+  for(const t of S.theories) for(const b of (t.bronnen||[])){
+    const key=b.url.split("?")[0].split("#")[0]+"|"+b.titel;
+    const r=m.get(key)||{...b,url:b.url,stations:[]};
+    if(!r.stations.some(x=>x.id===t.id)) r.stations.push({id:t.id,naam:t.naam});
+    m.set(key,r);
+  }
+  const rows=[...m.values()].sort((a,b)=>b.datum.localeCompare(a.datum)||a.titel.localeCompare(b.titel));
+  $("refList").innerHTML=rows.map(r=>`<li>
+      <span class="m">${esc(SOORT[r.soort]||r.soort)} · ${esc(fmtD(r.datum))}${r.soort!=="podcast"&&r.spreker?" · "+esc(r.spreker):""}</span>
+      <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.titel)}</a>
+      <span class="st">Bij: ${r.stations.map(x=>`<button type="button" data-ref="${esc(x.id)}">${esc(x.naam)}</button>`).join(", ")}</span>
+    </li>`).join("")||`<li class="m">Geen bronnen gevonden.</li>`;
+}
+$("refList").addEventListener("click",e=>{const b=e.target.closest("[data-ref]");if(b){S.returnY=scrollY;select(b.dataset.ref,true);$("panel").scrollIntoView({behavior:"smooth",block:"start"})}});
+function renderAll(){renderChips();renderMap();renderList();renderMeter();renderRefs();if(S.sel)renderPanel();$("rPlayOne").disabled=!S.sel}
 
 // ---------- Denkspoor Radio (browser-spraak) ----------
 const R={queue:[],idx:0,line:0,lines:[],playing:false,paused:false,voices:{host:null,expert:null},rate:1,token:0};
